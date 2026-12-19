@@ -1,0 +1,87 @@
+{
+  "type": "FeatureCollection",
+  "crs": null,
+  "coordinate_space": "image_pixels",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "instance_id": "cc5f91eaa0754846a15f2363aed5169e",
+        "role": "small-vehicle",
+        "difficulty": 0,
+        "directed": true,
+        "corners": [
+          [
+            874.0,
+            453.5
+          ],
+          [
+            862.0,
+            453.5
+          ],
+          [
+            862.0,
+            448.5
+          ],
+          [
+            874.0,
+            448.5
+          ]
+        ],
+        "rbbox": [
+          868.0,
+          451.0,
+          12.0,
+          5.0,
+          0.0
+        ],
+        "loc_id": 1991700702,
+        "cat_id": "LOCAL0CD3D97632BA",
+        "role_id": 1,
+        "is_vehicle": 1,
+        "Public_Train": 1,
+        "Public_Test": 0,
+        "area_pixels": 60.0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              874.0,
+              453.5
+            ],
+            [
+              862.0,
+              453.5
+            ],
+            [
+              862.0,
+              448.5
+            ],
+            [
+              874.0,
+              448.5
+            ],
+            [
+              874.0,
+              453.5
+            ]
+          ]
+        ]
+      }
+    }
+  ],
+  "image": {
+    "image_id": "1991700702_LOCAL0CD3D97632BA",
+    "loc_id": 1991700702,
+    "cat_id": "LOCAL0CD3D97632BA",
+    "Train": 1,
+    "Test": 0,
+    "source_name": "停车场.png",
+    "width": 1195,
+    "height": 1514,
+    "sha256": "9b8178ef0af2ef83fcbdc68cb5567124627d94c47926e652ff6e36179456c229",
+    "coordinate_space": "image_pixels"
+  }
+}

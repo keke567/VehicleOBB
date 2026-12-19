@@ -1,0 +1,325 @@
+{
+  "annotations": [
+    {
+      "instance_id": "cc5f91eaa0754846a15f2363aed5169e",
+      "role": "small-vehicle",
+      "difficulty": 0,
+      "directed": true,
+      "corners": [
+        [
+          464.0,
+          453.5
+        ],
+        [
+          452.0,
+          453.5
+        ],
+        [
+          452.0,
+          448.5
+        ],
+        [
+          464.0,
+          448.5
+        ]
+      ],
+      "rbbox": [
+        458.0,
+        451.0,
+        12.0,
+        5.0,
+        0.0
+      ],
+      "loc_id": 1991700702,
+      "cat_id": "LOCAL0CD3D97632BA",
+      "role_id": 1,
+      "is_vehicle": 1,
+      "Public_Train": 1,
+      "Public_Test": 0,
+      "area_pixels": 60.0,
+      "partialDec": 1.0,
+      "truncated": 0,
+      "segmentation": [
+        [
+          464.0,
+          453.5,
+          452.0,
+          453.5,
+          452.0,
+          448.5,
+          464.0,
+          448.5,
+          464.0,
+          453.5
+        ]
+      ],
+      "bbox": [
+        452.0,
+        448.5,
+        12.0,
+        5.0
+      ],
+      "area": 60.0,
+      "category_id": 1,
+      "iscrowd": 0,
+      "image_id": 1,
+      "id": 1
+    },
+    {
+      "instance_id": "cc5f91eaa0754846a15f2363aed5169e",
+      "role": "small-vehicle",
+      "difficulty": 0,
+      "directed": true,
+      "corners": [
+        [
+          54.0,
+          453.5
+        ],
+        [
+          42.0,
+          453.5
+        ],
+        [
+          42.0,
+          448.5
+        ],
+        [
+          54.0,
+          448.5
+        ]
+      ],
+      "rbbox": [
+        48.0,
+        451.0,
+        12.0,
+        5.0,
+        0.0
+      ],
+      "loc_id": 1991700702,
+      "cat_id": "LOCAL0CD3D97632BA",
+      "role_id": 1,
+      "is_vehicle": 1,
+      "Public_Train": 1,
+      "Public_Test": 0,
+      "area_pixels": 60.0,
+      "partialDec": 1.0,
+      "truncated": 0,
+      "segmentation": [
+        [
+          54.0,
+          453.5,
+          42.0,
+          453.5,
+          42.0,
+          448.5,
+          54.0,
+          448.5,
+          54.0,
+          453.5
+        ]
+      ],
+      "bbox": [
+        42.0,
+        448.5,
+        12.0,
+        5.0
+      ],
+      "area": 60.0,
+      "category_id": 1,
+      "iscrowd": 0,
+      "image_id": 2,
+      "id": 2
+    },
+    {
+      "instance_id": "cc5f91eaa0754846a15f2363aed5169e",
+      "role": "small-vehicle",
+      "difficulty": 0,
+      "directed": true,
+      "corners": [
+        [
+          464.0,
+          43.5
+        ],
+        [
+          452.0,
+          43.5
+        ],
+        [
+          452.0,
+          38.5
+        ],
+        [
+          464.0,
+          38.5
+        ]
+      ],
+      "rbbox": [
+        458.0,
+        41.0,
+        12.0,
+        5.0,
+        0.0
+      ],
+      "loc_id": 1991700702,
+      "cat_id": "LOCAL0CD3D97632BA",
+      "role_id": 1,
+      "is_vehicle": 1,
+      "Public_Train": 1,
+      "Public_Test": 0,
+      "area_pixels": 60.0,
+      "partialDec": 1.0,
+      "truncated": 0,
+      "segmentation": [
+        [
+          464.0,
+          43.5,
+          452.0,
+          43.5,
+          452.0,
+          38.5,
+          464.0,
+          38.5,
+          464.0,
+          43.5
+        ]
+      ],
+      "bbox": [
+        452.0,
+        38.5,
+        12.0,
+        5.0
+      ],
+      "area": 60.0,
+      "category_id": 1,
+      "iscrowd": 0,
+      "image_id": 3,
+      "id": 3
+    },
+    {
+      "instance_id": "cc5f91eaa0754846a15f2363aed5169e",
+      "role": "small-vehicle",
+      "difficulty": 0,
+      "directed": true,
+      "corners": [
+        [
+          54.0,
+          43.5
+        ],
+        [
+          42.0,
+          43.5
+        ],
+        [
+          42.0,
+          38.5
+        ],
+        [
+          54.0,
+          38.5
+        ]
+      ],
+      "rbbox": [
+        48.0,
+        41.0,
+        12.0,
+        5.0,
+        0.0
+      ],
+      "loc_id": 1991700702,
+      "cat_id": "LOCAL0CD3D97632BA",
+      "role_id": 1,
+      "is_vehicle": 1,
+      "Public_Train": 1,
+      "Public_Test": 0,
+      "area_pixels": 60.0,
+      "partialDec": 1.0,
+      "truncated": 0,
+      "segmentation": [
+        [
+          54.0,
+          43.5,
+          42.0,
+          43.5,
+          42.0,
+          38.5,
+          54.0,
+          38.5,
+          54.0,
+          43.5
+        ]
+      ],
+      "bbox": [
+        42.0,
+        38.5,
+        12.0,
+        5.0
+      ],
+      "area": 60.0,
+      "category_id": 1,
+      "iscrowd": 0,
+      "image_id": 4,
+      "id": 4
+    }
+  ],
+  "images": [
+    {
+      "id": 1,
+      "file_name": "1991700702_LOCAL0CD3D97632BA_tile_2.png",
+      "width": 512,
+      "height": 512,
+      "source_image_id": "1991700702_LOCAL0CD3D97632BA",
+      "offset": [
+        410,
+        0
+      ]
+    },
+    {
+      "id": 2,
+      "file_name": "1991700702_LOCAL0CD3D97632BA_tile_3.png",
+      "width": 512,
+      "height": 512,
+      "source_image_id": "1991700702_LOCAL0CD3D97632BA",
+      "offset": [
+        820,
+        0
+      ]
+    },
+    {
+      "id": 3,
+      "file_name": "1991700702_LOCAL0CD3D97632BA_tile_5.png",
+      "width": 512,
+      "height": 512,
+      "source_image_id": "1991700702_LOCAL0CD3D97632BA",
+      "offset": [
+        410,
+        410
+      ]
+    },
+    {
+      "id": 4,
+      "file_name": "1991700702_LOCAL0CD3D97632BA_tile_6.png",
+      "width": 512,
+      "height": 512,
+      "source_image_id": "1991700702_LOCAL0CD3D97632BA",
+      "offset": [
+        820,
+        410
+      ]
+    }
+  ],
+  "licenses": [],
+  "info": {
+    "description": "RareVehicles",
+    "version": 1
+  },
+  "categories": [
+    {
+      "id": 1,
+      "name": "small-vehicle"
+    },
+    {
+      "id": 2,
+      "name": "large-vehicle"
+    }
+  ]
+}
