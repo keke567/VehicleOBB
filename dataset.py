@@ -12,7 +12,8 @@ import warnings
 import xml.etree.ElementTree as ET
 
 from PIL import Image
-from labels import Box, Labels, NAMES
+from labels import Box, Labels, NAMES, readable_json
+from reports import Report, Scene
 from project import read_image
 
 SIZE, STRIDE = 512, 410
@@ -23,7 +24,7 @@ SPLIT_FIELDS = ("file_name", "loc_id", "cat_id", "split")
 
 def write_json(path, data):
     with path.open("w", encoding="utf8") as f:
-        json.dump(data, f, ensure_ascii=False, allow_nan=False)
+        f.write(readable_json(data) + "\n")
 
 
 def write_csv(path, fields, rows):
@@ -216,6 +217,19 @@ def tiles(folder, image, key, features, ref, coco):
                 coco["annotations"].append(dict(ann,image_id=tile_id,id=len(coco["annotations"])+1))
 
 
+def progress_report(paths, labels, ratio=20, progress=None):
+    """Include missing and empty scenes so a partial project can also be reviewed."""
+    report = Report()
+    for index,(path,loc,cat,split) in enumerate(plan(paths,ratio)):
+        if progress:
+            progress(index,len(paths),path.name)
+        with Image.open(path) as image:
+            doc = Labels(labels/(path.stem+".txt"), *image.size, path)
+        records = [b.record() for b in doc.boxes]
+        report.add(Scene(path.name,split,loc,records,doc.data is not None))
+    return report
+
+
 def export_dataset(paths, labels, dest, ratio=20, progress=None):
     with staging(dest,"RareVehicles") as root:
         real = root/"real"
@@ -228,7 +242,7 @@ def export_dataset(paths, labels, dest, ratio=20, progress=None):
             data[split] = dict(annotations=[],images=[],licenses=[],
                                info=dict(description="RareVehicles",version=1),
                                categories=[dict(id=i+1,name=n) for i,n in enumerate(NAMES)])
-        rows, all_features, seen = [], [], set()
+        rows, all_features, report = [], [], Report()
         counts = Counter()
         for path,loc,cat,split in plan(paths,ratio):
             if progress:
@@ -241,7 +255,7 @@ def export_dataset(paths, labels, dest, ratio=20, progress=None):
                 raise ValueError(f"{path.name} 缺少标签。无车图请先按 Ctrl+S 确认。")
             pending = [i+1 for i,b in enumerate(doc.boxes) if not b.directed]
             if pending:
-                raise ValueError(f"{path.name} 尚有 {len(pending)} 辆待定，从 #{pending[0]} 开始。按 N 定位并确认车头。")
+                raise ValueError(f"{path.name} 有 {len(pending)} 个旧框的方向待定。按 N 定位，再用 Ctrl + 单击车头端补录，或按 T 重画。")
             ref = reference(path)
             target = folder/"PS-RGB"/(key+".tif")
             if path.suffix.lower() in (".tif",".tiff"):
@@ -256,9 +270,6 @@ def export_dataset(paths, labels, dest, ratio=20, progress=None):
             rows.append(info)
             features = []
             for b in doc.boxes:
-                if b.uid in seen:
-                    raise ValueError(f"重复实例 ID {b.uid}")
-                seen.add(b.uid)
                 attrs = b.record()
                 counts[attrs["role"]] += 1
                 attrs.update(loc_id=loc,cat_id=cat,role_id=b.kind+1,is_vehicle=1,
@@ -267,8 +278,11 @@ def export_dataset(paths, labels, dest, ratio=20, progress=None):
                 features.append(dict(type="Feature",properties=attrs,
                                      geometry=polygon(attrs["corners"],ref)))
             write_json(folder/"geojson_vehicle"/(key+".geojson"), collection(features,bool(ref),image=info))
+            report.add(Scene(path.name,split,loc,[f["properties"] for f in features]))
             all_features.extend(features)
             tiles(folder,image,key,features,ref,data[split])
+        report.save(root/"数据说明.txt",data)
+        report.write_index(root/"车辆明细.csv")
         for split,coco in data.items():
             write_json(metadata/f"RareVehicles_{split.title()}_Coco_Annotations_tiled.json",coco)
         write_csv(metadata/META,rows[0].keys(),rows)

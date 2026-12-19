@@ -230,11 +230,11 @@ def build(a):
     a.modes = {k: button(modes, f"{k}  {txt}", lambda k=k: a.set_mode(k), tip, toggle=True, stretch=1)
                for k, txt, tip in (("R", "角度", "滚轮旋转 3°，按住 Shift 每格 0.5°"),
                                    ("S", "大小", "滚轮调整长边 0.5 px，按住 Shift 每格 0.1 px"),
-                                   ("T", "比例", "沿当前角度拖出对角线。松开标第一辆并记住模板，Shift 仅记模板"))}
+                                   ("T", "拖框", "从车尾角拖到车头对角，松手即保存。Shift 仅记模板"))}
     direction = strip(side, gap=3)
-    a.confirm = button(direction, "确认车头 C", a.direction, "黄箭头为候选，白箭头已确认。U 清除方向", stretch=1)
-    button(direction, "反向 V", lambda: a.direction(True), "车头转向另一端并确认")
-    a.pending = button(direction, "待定 N", a.next_pending, "定位本图下一辆待定车")
+    label(direction, "车尾角 → 车头对角", "dim", 1)
+    button(direction, "反向 V", lambda: a.direction(True), "翻转选中车辆或当前模板的车头")
+    a.pending = button(direction, "旧框 N", a.next_pending, "定位缺少方向的旧版标注")
     readings = strip(side, margin=(1, 1, 1, 1))
     a.numbers = []
     for i, title in enumerate(("长 × 宽  / px", "长宽比", "角度")):
@@ -268,5 +268,8 @@ def build(a):
     footer = strip(main, "footer", (14, 6, 15, 6), 12)
     a.path = label(footer, "", "dim", 1)
     a.path.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+    a.project_total = label(footer, "", "mint")
+    a.project_total.setToolTip("当前项目已保存的原图车辆数。导出时按实例 ID 校验，重叠切片不重复计数。")
+    button(footer, "数据说明", a.save_report, "保存当前项目的实例数、分组和逐图统计，可在标注途中使用")
     button(footer, "导入数据集", a.import_dataset, "从 RareVehicles 整景标注恢复独立项目")
-    button(footer, "导出数据集", a.export_dataset, "导出本项目所有影像及已确认的车辆", name="primary")
+    button(footer, "导出数据集", a.export_dataset, "导出本项目影像、车辆标注、数据说明和车辆明细", name="primary")

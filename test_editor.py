@@ -8,7 +8,7 @@ from PIL import Image
 from PyQt5.QtCore import Qt, QPointF, QPoint
 from PyQt5.QtGui import QWheelEvent
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QApplication, QMessageBox
+from PyQt5.QtWidgets import QApplication, QMessageBox, QFileDialog, QInputDialog
 
 from labels import Box, Grid, Labels, DEFAULTS, rotate
 from project import read_image, images, to_qimage, Preferences, SAMPLE
@@ -29,6 +29,17 @@ class ModelTest(unittest.TestCase):
             self.assertTrue(c.contains(b.x, b.y))
             self.assertAlmostEqual(c.resize(.1).length/c.resize(.1).width, 3, places=5)
             self.assertEqual(c.line(), b.line())
+
+    def test_release_corner_is_front(self):
+        for angle in (-172,-90,-20,0,35,90,175):
+            for du,dv in [(12,5),(-12,5),(12,-5),(-12,-5),(5,12),(-5,12),(5,-12),(-5,-12)]:
+                end = rotate(du,dv,angle)
+                b = DEFAULTS[0].turn(angle).diagonal((0,0),end)
+                self.assertTrue(b.directed)
+                c = Box.from_record(b.record())
+                local = rotate(end[0]-c.x, end[1]-c.y, -c.angle)
+                self.assertAlmostEqual(local[0],6,places=5)
+                self.assertAlmostEqual(abs(local[1]),2.5,places=5)
 
     def test_grid(self):
         for mode in range(3):
@@ -168,18 +179,16 @@ class InteractionTest(unittest.TestCase):
         self.assertEqual(self.txt.read_bytes(), data)
         self.assertEqual(new.brushes, w.brushes)
 
-    def test_confirm_flip_and_pick_head(self):
+    def test_immediate_stamp_flip_and_pick_head(self):
         self.click(808,466)
-        self.key(Qt.Key_N)
-        self.assertFalse(self.w.current().directed)
-        self.key(Qt.Key_C)
+        self.assertTrue(self.w.doc.boxes[0].directed)
+        self.assertIn("rbbox", self.w.doc.side.read_text(encoding="utf8"))
+        self.click(808,466)
         front = self.w.current().record()
         self.key(Qt.Key_V)
         flipped = self.w.current().record()
         self.assertEqual(flipped["corners"], front["corners"][2:]+front["corners"][:2])
         self.assertEqual(flipped["rbbox"][4],180)
-        self.key(Qt.Key_U)
-        self.assertFalse(self.w.current().directed)
         QTest.mouseClick(self.v,Qt.LeftButton,Qt.ControlModifier,self.v.screen(813,466).toPoint())
         self.assertEqual(self.w.current().record(),front)
         self.key(Qt.Key_E)
@@ -188,6 +197,39 @@ class InteractionTest(unittest.TestCase):
         self.assertEqual(boxes[0].record(),front)
         self.assertTrue(boxes[1].directed)
         self.assertNotEqual(boxes[0].uid,boxes[1].uid)
+
+    def test_drag_release_sets_head_and_next_click(self):
+        self.key(Qt.Key_T)
+        self.drag((814,457),(802,452))
+        self.click(808,468)
+        self.assertEqual([b.record()["rbbox"][-1] for b in self.w.doc.boxes], [180,180])
+        self.assertIn("2 / 4000",self.w.project_total.text())
+        self.key(Qt.Key_Z, Qt.ControlModifier)
+        self.assertIn("1 / 4000",self.w.project_total.text())
+        self.key(Qt.Key_Y, Qt.ControlModifier)
+        self.assertIn("2 / 4000",self.w.project_total.text())
+        self.assertFalse(self.w.pending.isVisible())
+        target = self.root/"进度.txt"
+        with patch.object(QFileDialog,"getSaveFileName",return_value=(str(target),"")), \
+             patch.object(QMessageBox,"information"):
+            self.w.save_report()
+        self.assertIn("车辆实例合计  2 个", target.read_text(encoding="utf-8-sig"))
+
+    def test_split_preview(self):
+        folder = self.root/"six"
+        folder.mkdir()
+        for n in range(6):
+            Image.new("L",(100,100)).save(folder/f"{n}_A.png")
+        self.w.open_project(folder,self.out)
+        self.click(50,50)
+        self.key(Qt.Key_PageDown)
+        self.assertIn("1 / 4000", self.w.project_total.text())
+        with patch.object(QInputDialog,"exec_",autospec=True,return_value=0):
+            self.w.export_dataset()
+        dlg = self.w.findChild(QInputDialog)
+        self.assertIn("训练 5 张，测试 1 张",dlg.labelText())
+        dlg.setIntValue(50)
+        self.assertIn("训练 3 张，测试 3 张",dlg.labelText())
 
     def test_zoom_and_pan(self):
         v = self.v

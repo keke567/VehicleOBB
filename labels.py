@@ -1,6 +1,8 @@
 """Rotated boxes in source pixel coordinates and transactional DOTA label files."""
 from dataclasses import dataclass, replace, field
 import json
+import re
+from functools import cached_property
 import hashlib
 from uuid import uuid4
 from math import atan2, cos, degrees, hypot, isfinite, radians, sin, ceil
@@ -12,6 +14,17 @@ NAMES = ("small-vehicle", "large-vehicle")
 TITLES = ("小型车", "大型车")
 GRIDS = ((96, 64), (160, 112), (256, 176))
 MARGIN = 14
+TARGET = 4000
+
+# JSON strings escape newlines. Match only numeric arrays in the indented output.
+_NUMERIC_ARRAY = re.compile(r"\[\n +[-0-9.eE+]+(?:,\n +[-0-9.eE+]+)*\n +\]")
+
+
+def readable_json(data):
+    """Keep point pairs and box vectors together without rounding the source data."""
+    text = json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2)
+    return _NUMERIC_ARRAY.sub(lambda m: "[" + " ".join(m[0][1:-1].split()) + "]", text)
+
 
 
 def angle180(a):
@@ -40,7 +53,7 @@ class Box:
         return replace(self, original="", **kwargs)
 
     def template(self):
-        return self.change(x=0, y=0, difficulty=0)
+        return self.change(x=0, y=0, difficulty=0, directed=True)
 
     def corners(self):
         a, b = self.length * .5, self.width * .5
@@ -73,13 +86,21 @@ class Box:
         """Project the drawn diagonal onto the two axes of the current box."""
         x1, y1 = p
         x2, y2 = q
-        u, v = map(abs, rotate(x2 - x1, y2 - y1, -self.angle))
-        angle = self.angle if u >= v else self.turn(90).angle
+        u, v = rotate(x2 - x1, y2 - y1, -self.angle)
+        # The release corner is always on the front edge, including axis swaps.
+        if abs(u) >= abs(v):
+            angle = self.angle if u >= 0 else self.turn(180).angle
+        else:
+            angle = self.turn(90 if v >= 0 else -90).angle
         return self.change(x=(x1+x2)/2, y=(y1+y2)/2,
-                           length=max(u, v), width=min(u, v), angle=angle,
-                           directed=self.directed and u >= v)
+                           length=max(abs(u), abs(v)), width=min(abs(u), abs(v)),
+                           angle=angle, directed=True)
 
     def line(self):
+        return self._line
+
+    @cached_property
+    def _line(self):
         if self.original:
             return self.original
         coords = " ".join(f"{v:.6f}" for p in self.corners() for v in p)
@@ -124,6 +145,11 @@ class Box:
                           rbbox=[b.x, b.y, b.length, b.width, round(b.angle % 360, 9) % 360])
         return result
 
+    @cached_property
+    def working_json(self):
+        # An immutable box is shared across edits and undo states.
+        return "    " + readable_json(self.record()).replace("\n", "\n    ")
+
     @classmethod
     def from_record(cls, item):
         try:
@@ -141,7 +167,8 @@ class Box:
             raise ValueError("实例标识、四个角点与旋转框不匹配，请核对原始标注") from exc
 
 
-DEFAULTS = (Box(0, 0, 12, 5, 0, 0), Box(0, 0, 20, 7, 0, 1))
+DEFAULTS = (Box(0, 0, 12, 5, 0, 0, directed=True),
+            Box(0, 0, 20, 7, 0, 1, directed=True))
 
 
 @dataclass(frozen=True)
@@ -268,9 +295,10 @@ class Labels:
                 not b.inside(self.w,self.h) for b in boxes):
             raise ValueError("实例 ID 重复或矩形超出图像范围")
         meta = dict(version=1, size=[self.w,self.h], image_sha256=self.image_hash(),
-                    dota_sha256=hashlib.sha256(data).hexdigest(),
-                    annotations=[b.record() for b in boxes])
-        extra = json.dumps(meta, ensure_ascii=False, allow_nan=False).encode()
+                    dota_sha256=hashlib.sha256(data).hexdigest())
+        records = ",\n".join(b.working_json for b in boxes)
+        header = readable_json(meta).removesuffix("\n}")
+        extra = (header + ',\n  "annotations": [\n' + records + '\n  ]\n}\n').encode()
         if self.data != data:
             atomic_write(self.path, data)
         try:

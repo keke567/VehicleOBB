@@ -8,9 +8,9 @@ from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (QApplication, QWidget, QMessageBox, QFileDialog,
                              QInputDialog, QProgressDialog)
 from PIL import Image
-from labels import Labels, Grid, TITLES, GRIDS
+from labels import Labels, Grid, TITLES, GRIDS, TARGET
 from project import (Preferences, SAMPLE, images, read_image, to_qimage,
-                     read_json, save_json)
+                     read_json, save_json, other_label_count)
 from panel import build
 
 
@@ -26,6 +26,8 @@ class Editor(QWidget):
         self.kind = 0
         self.mode = "R"
         self.settings_failed = False
+        self.other_count = 0
+        self.split_ratio = 20
         self.notify_timer = QTimer(self)
         self.notify_timer.setSingleShot(True)
         self.notify_timer.timeout.connect(self.instructions)
@@ -129,13 +131,15 @@ class Editor(QWidget):
         self.mode = "R"
         self.source, self.out, self.paths = source, out, paths
         self.index, self.im, self.doc = i, im, doc
+        self.other_count = other_label_count(paths, out, image_path)
         if project:
+            self.split_ratio = 20
             self.files.clear()
             self.files.addItems([p.name for p in paths])
         self.files.setCurrentIndex(i)
         self.files.setToolTip(str(image_path))
         self.counter.setText(f"{i+1} / {len(paths)}")
-        self.setWindowTitle(f"{image_path.name}   ·   车辆旋转框标注")
+        self.setWindowTitle(f"{image_path.name}   ·   车辆旋转框标注 1.1")
         self.path.setToolTip(str(doc.path))
         self.path.setText(f"{im.width} × {im.height}    /    DOTA    {doc.path}")
         self.canvas.img = view
@@ -145,7 +149,7 @@ class Editor(QWidget):
         self.store()
         self.canvas.setFocus()
         if image_path == SAMPLE:
-            self.notify("示例影像   ·   按 T 拖框标第一辆，随后逐辆单击中心。", 4800)
+            self.notify("按 T 从车尾角拖到车头对角，松手即保存。之后单击车心连续标注。", 4800)
         return True
 
     def display(self):
@@ -276,10 +280,10 @@ class Editor(QWidget):
             btn.setChecked(key == self.mode)
         boxes = self.doc.boxes if self.doc else ()
         pending = sum(not x.directed for x in boxes)
-        self.total.setText(f"{len(boxes)} 辆 · 待定 {pending}")
-        self.confirm.setText("已定向 C" if b.directed else "确认车头 C")
-        self.confirm.setEnabled(not b.directed)
-        self.pending.setEnabled(bool(pending))
+        self.total.setText(f"本图 {len(boxes)} 辆")
+        self.pending.setVisible(bool(pending))
+        total = "请核对标签" if self.other_count is None else f"{self.other_count+len(boxes)} / {TARGET}"
+        self.project_total.setText(f"项目实例  {total}" if self.doc else "")
         for k, btn in enumerate(self.classes):
             btn.setChecked(b.kind == k)
             btn.setText(f"{k+1}  {TITLES[k]}   {sum(x.kind == k for x in boxes)}")
@@ -302,21 +306,17 @@ class Editor(QWidget):
         if not self.doc:
             msg = "可拖放一个文件夹或一张影像"
         elif self.mode == "T":
-            msg = ("按当前角度拖对角线，松开替换选中框   ·   Esc 取消"
-                   if self.selected is not None else "拖框标第一辆并记住模板   ·   Shift 松开只记模板   ·   滚轮调角度")
+            msg = "从车尾角拖到车头对角，松手即保存   ·   Shift 只记模板   ·   Esc 取消"
+        elif self.selected is not None and not self.current().directed:
+            msg = "旧框缺方向   ·   Ctrl + 单击车头端，或按 T 从车尾向车头重画"
+        elif self.selected is not None:
+            msg = "拖动移框   ·   V 反向   ·   E 取作模板   ·   Esc 取消选中"
         else:
             what = "旋转" if self.mode == "R" else "调大小"
-            if self.selected is not None:
-                msg = f"白箭头指向车头   ·   V 反向   ·   U 清除   ·   滚轮{what}   ·   E 取作模板"
-            else:
-                msg = f"单击车心落框   ·   V 反向   ·   滚轮{what}   ·   Shift 微调   ·   右键选框"
-        if self.doc and not self.current().directed and self.mode != "T":
-            msg = "黄色箭头为候选车头 · C 确认 / V 反向确认 · Ctrl+单击车头端定向"
+            msg = f"单击车心连续标注   ·   滚轮{what}   ·   V 反向   ·   T 拖框"
         self.hint.setText(msg)
 
     def notify(self, msg, ms=3200):
-        if self.doc and not self.current().directed and self.mode != "T":
-            msg = "黄色箭头为候选车头 · C 确认 / V 反向确认 · Ctrl+单击车头端定向"
         self.hint.setText(msg)
         self.notify_timer.start(ms)
 
@@ -336,13 +336,13 @@ class Editor(QWidget):
         self.canvas.wheel_rest = 0
         self.sync()
 
-    def direction(self, flip=False, clear=False):
+    def direction(self, flip=False):
         if self.canvas.drag:
             return
         b = self.current()
         if flip:
             b = b.turn(180)
-        self.adjust(b.change(directed=not clear))
+        self.adjust(b.change(directed=True))
 
     def next_pending(self):
         boxes = self.doc.boxes
@@ -391,7 +391,7 @@ class Editor(QWidget):
         return True
 
     def place(self, b):
-        b = b.change(uid=uuid4().hex)
+        b = b.change(uid=uuid4().hex, directed=True)
         if self.valid(b) and self.persist(lambda: self.doc.commit((*self.doc.boxes, b))):
             self.sync()
             return True
@@ -509,8 +509,8 @@ class Editor(QWidget):
             self.classify(k - Qt.Key_1)
         elif k in (Qt.Key_R, Qt.Key_S, Qt.Key_T):
             self.set_mode(chr(k))
-        elif k in (Qt.Key_C, Qt.Key_V, Qt.Key_U):
-            self.direction(k == Qt.Key_V, k == Qt.Key_U)
+        elif k == Qt.Key_V:
+            self.direction(True)
         elif k == Qt.Key_N:
             self.next_pending()
         elif k == Qt.Key_Q:
@@ -567,18 +567,58 @@ class Editor(QWidget):
         self.store()
         super().closeEvent(event)
 
-    def export_dataset(self):
-        from dataset import export_dataset
+    def save_report(self):
         if not self.doc:
             return
-        ratio, ok = QInputDialog.getInt(self, "导出当前项目 · RareVehicles",
-            "测试集地点比例 (%)，仅一个地点时默认归训练集。\n"
-            "影像目录的 splits.csv 可指定分组和划分。", 20, 0, 100)
-        if not ok:
+        from dataset import progress_report
+        dest, _ = QFileDialog.getSaveFileName(self, "另存数据说明",
+            str(self.out.parent/"数据说明.txt"), "文本文件 (*.txt)")
+        if not dest:
             return
+        target = Path(dest)
+        if target.resolve() in {(self.out/(p.stem+".txt")).resolve() for p in self.paths}:
+            QMessageBox.warning(self, "请选择其他文件名", "此文件是工作标签，不能用数据说明覆盖。")
+            return
+
+        def create(progress):
+            report = progress_report(self.paths, self.out, self.split_ratio, progress)
+            report.save(target)
+            return f"本项目共 {len(report.ids)} 个车辆实例。\n{target}"
+
+        self.run_conversion(create)
+
+    def export_dataset(self):
+        from dataset import export_dataset, plan
+        if not self.doc:
+            return
+        if not (self.paths[0].parent/"splits.csv").exists():
+            dlg = QInputDialog(self)
+            dlg.setWindowTitle("导出数据集")
+            dlg.setInputMode(QInputDialog.IntInput)
+            dlg.setIntRange(0,100)
+            dlg.setIntValue(self.split_ratio)
+            dlg.setOkButtonText("选择输出目录")
+            dlg.setCancelButtonText("取消")
+
+            def preview(ratio):
+                try:
+                    jobs = plan(self.paths,ratio)
+                except ValueError as exc:
+                    dlg.setLabelText(str(exc))
+                    return
+                n = sum(job[3]=="test" for job in jobs)
+                groups = len({job[1] for job in jobs})
+                dlg.setLabelText(f"共 {len(jobs)} 张原图，{groups} 个地点组。训练 {len(jobs)-n} 张，测试 {n} 张。\n"
+                                 "同一地点的影像一起划分。测试地点占比 (%)")
+
+            dlg.intValueChanged.connect(preview)
+            preview(self.split_ratio)
+            if not dlg.exec_():
+                return
+            self.split_ratio = dlg.intValue()
         dest = QFileDialog.getExistingDirectory(self, "选择输出父目录，将新建 RareVehicles")
         if dest:
-            self.run_conversion(lambda cb: export_dataset(self.paths, self.out, Path(dest), ratio, cb))
+            self.run_conversion(lambda cb: export_dataset(self.paths, self.out, Path(dest), self.split_ratio, cb))
 
     def import_dataset(self):
         from dataset import import_dataset
@@ -622,11 +662,11 @@ class Editor(QWidget):
         <b>1 / 2</b>　小型车 / 大型车，分别记忆模板。<br>
         <b>R</b>　滚轮调角度，<b>Q</b> 转 90°，<b>0</b> 回水平。<br>
         <b>S</b>　滚轮等比缩放。按 <b>Shift</b> 细调角度或大小。<br>
-        <b>T</b>　按当前方向从一个角拖到对角，松开标第一辆并记忆。<br>
+        <b>T</b>　从车尾角拖到车头对角，松手保存并记住模板。<br>
         　　　 按住 <b>Shift</b> 松开只更新模板。<b>＋</b> 另存命名模板。<br>
-        <b>黄箭头</b> 待定。C 确认，V 反向确认或翻转，U 清除方向。<br>
+        <b>V</b>　箭头指向车头，按 V 反转。<br>
         未选中时设置模板，之后按白箭头连续落框。选中时只改该车。<br>
-        <b>N</b> 下一待定车，Ctrl + 单击框内靠车头的一端直接定向。<br>
+        <b>Ctrl + 单击车头端</b>　修正方向。N 可定位旧版无方向框。<br>
         <b>左键</b>　依次点同排车身中心，虚线预览，实线已保存。
         <h3>修正标注</h3>
         点已有框选中，拖动或方向键移框（0.25 px，Shift 为 1 px）。<br>
@@ -655,13 +695,10 @@ def check_install(app):
             return 3
         app.processEvents()
         editor.place(editor.current().change(x=820.25, y=472.5, angle=-9))
-        editor.select(0)
-        editor.direction(True)
-        editor.escape()
+
         editor.classify(1)
         editor.place(editor.current().change(x=831.25, y=489.5, angle=-8))
-        editor.select(1)
-        editor.direction()
+
         from dataset import export_dataset, import_dataset, polygon
         from rasterio.crs import CRS
         from rasterio.transform import from_origin
@@ -669,6 +706,8 @@ def check_install(app):
         if abs(polygon([[0,0],[1,0],[0,1]],ref)["coordinates"][0][0][0]-117) > .001:
             return 6
         ds = export_dataset([SAMPLE],editor.out,root)
+        if not (ds/"数据说明.txt").exists() or not (ds/"车辆明细.csv").exists():
+            return 7
         restored = import_dataset(ds,root)
         image = next((restored/"images").glob("*.tif"))
         loaded = Labels(restored/"annfiles"/(image.stem+".txt"), *editor.im.size, image)

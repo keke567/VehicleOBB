@@ -20,3 +20,5 @@ splits.csv
 /示例/images/*
 !/示例/images/停车场.png
 /操作预览.png
+数据说明.txt
+车辆明细.csv

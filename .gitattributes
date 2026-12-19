@@ -4,3 +4,5 @@
 *.ps1 text eol=crlf
 *.png binary
 *.txt text eol=lf
+*.json text eol=lf
+*.geojson text eol=lf

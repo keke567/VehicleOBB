@@ -9,7 +9,7 @@ from PIL import Image, ImageOps
 from PyQt5.QtCore import QStandardPaths
 from PyQt5.QtGui import QImage
 
-from labels import DEFAULTS, Box, atomic_write
+from labels import DEFAULTS, Box, Labels, atomic_write
 
 ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 SAMPLE = ROOT / "示例" / "images" / "停车场.png"
@@ -28,6 +28,20 @@ def images(source):
         raise ValueError("存在同名、扩展名不同的图片，输出会重名。请先改名，或单张打开并使用不同的标签目录。")
     return sorted(files, key=lambda f: [int(x) if x.isdigit() else x
                                         for x in re.split(r"(\d+)", f.name.lower())])
+
+
+def other_label_count(paths, out, current):
+    """Read other saved documents only on project/image changes, never per click."""
+    total = 0
+    for path in paths:
+        label = out / (path.stem+".txt")
+        if path != current and label.is_file():
+            try:
+                with Image.open(path) as im:
+                    total += len(Labels(label, *im.size).boxes)
+            except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+                return None
+    return total
 
 
 def read_image(path):
@@ -71,7 +85,7 @@ def encode(b):
 
 
 def decode(args):
-    b = Box(0, 0, *args[:4], directed=len(args) == 5 and args[4] is True)
+    b = Box(0, 0, *args[:4], directed=True)
     if b.kind not in (0, 1) or not 1 <= b.width <= b.length <= 1e5 or not -180 <= b.angle <= 180:
         raise ValueError()
     return b
